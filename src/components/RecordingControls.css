@@ -1,0 +1,345 @@
+.recording-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 2rem;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+}
+
+/* Main Recording Button */
+.recording-button-container {
+  position: relative;
+}
+
+.recording-button {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+}
+
+.recording-button.stopped {
+  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+}
+
+.recording-button.stopped:hover:not(:disabled) {
+  transform: scale(1.05);
+  box-shadow: 0 6px 25px rgba(59, 130, 246, 0.4);
+}
+
+.recording-button.recording {
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  animation: pulse-record 2s infinite;
+}
+
+.recording-button.recording:hover:not(:disabled) {
+  transform: scale(1.05);
+}
+
+.recording-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none !important;
+}
+
+.recording-button-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: white;
+  z-index: 2;
+  position: relative;
+}
+
+.recording-icon {
+  font-size: 2.5rem;
+  margin-bottom: 0.25rem;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+}
+
+.recording-text {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+/* Audio Level Ring */
+.audio-level-ring {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  right: -5px;
+  bottom: -5px;
+  border: 3px solid rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.audio-level-fill {
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  right: -3px;
+  bottom: -3px;
+  border: 3px solid rgba(255, 255, 255, 0.6);
+  border-radius: 50%;
+  transition: transform 0.1s ease, opacity 0.1s ease;
+}
+
+/* Recording Status */
+.recording-status {
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.recording-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.recording-info.active {
+  color: #dc2626;
+}
+
+.recording-info.ready {
+  color: #059669;
+}
+
+.recording-info.initializing {
+  color: #3b82f6;
+}
+
+.recording-indicator {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 500;
+}
+
+.recording-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #dc2626;
+  animation: pulse 2s infinite;
+}
+
+.recording-duration {
+  font-family: 'Monaco', 'Menlo', monospace;
+  font-size: 1.5rem;
+  font-weight: bold;
+  color: #1f2937;
+}
+
+.status-indicator {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 500;
+}
+
+.status-indicator.ready::before {
+  content: '✅';
+  font-size: 1.2rem;
+}
+
+.status-indicator.initializing {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* Loading Animation */
+.loading-dots {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.loading-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: #3b82f6;
+  animation: loading-bounce 1.4s infinite ease-in-out both;
+}
+
+.loading-dots span:nth-child(1) { animation-delay: -0.32s; }
+.loading-dots span:nth-child(2) { animation-delay: -0.16s; }
+.loading-dots span:nth-child(3) { animation-delay: 0s; }
+
+/* Audio Visualizer */
+.audio-visualizer {
+  width: 200px;
+  height: 60px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(59, 130, 246, 0.05);
+  border-radius: 8px;
+  padding: 8px;
+  border: 1px solid rgba(59, 130, 246, 0.2);
+}
+
+.visualizer-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 100%;
+}
+
+.visualizer-bar {
+  width: 6px;
+  background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+  border-radius: 3px 3px 0 0;
+  transition: height 0.1s ease;
+  animation: visualizer-bounce 1s infinite ease-in-out;
+}
+
+/* Error Display */
+.recording-error {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  color: #dc2626;
+  font-weight: 500;
+  max-width: 400px;
+  text-align: center;
+}
+
+.error-icon {
+  font-size: 1.2rem;
+}
+
+/* Disabled State */
+.recording-disabled-message {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: #6b7280;
+  font-weight: 500;
+  text-align: center;
+}
+
+.disabled-icon {
+  font-size: 1.2rem;
+}
+
+/* Animations */
+@keyframes pulse-record {
+  0% {
+    box-shadow: 0 4px 20px rgba(239, 68, 68, 0.3);
+  }
+  50% {
+    box-shadow: 0 6px 30px rgba(239, 68, 68, 0.6);
+  }
+  100% {
+    box-shadow: 0 4px 20px rgba(239, 68, 68, 0.3);
+  }
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes loading-bounce {
+  0%, 80%, 100% {
+    transform: scale(0);
+  }
+  40% {
+    transform: scale(1);
+  }
+}
+
+@keyframes visualizer-bounce {
+  0%, 100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.5);
+  }
+}
+
+/* Mobile responsiveness */
+@media (max-width: 768px) {
+  .recording-controls {
+    padding: 1.5rem;
+  }
+  
+  .recording-button {
+    width: 100px;
+    height: 100px;
+  }
+  
+  .recording-icon {
+    font-size: 2rem;
+  }
+  
+  .recording-text {
+    font-size: 0.7rem;
+  }
+  
+  .recording-duration {
+    font-size: 1.25rem;
+  }
+  
+  .audio-visualizer {
+    width: 150px;
+    height: 50px;
+  }
+  
+  .visualizer-bar {
+    width: 4px;
+  }
+}
+
+/* Dark mode */
+@media (prefers-color-scheme: dark) {
+  .recording-controls {
+    background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+    border-color: #475569;
+  }
+  
+  .recording-duration {
+    color: #f1f5f9;
+  }
+  
+  .audio-visualizer {
+    background: rgba(59, 130, 246, 0.1);
+    border-color: rgba(59, 130, 246, 0.3);
+  }
+  
+  .recording-error {
+    background-color: #7f1d1d;
+    border-color: #991b1b;
+    color: #fecaca;
+  }
+  
+  .recording-disabled-message {
+    color: #94a3b8;
+  }
+}
