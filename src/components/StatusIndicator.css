@@ -1,0 +1,270 @@
+.status-indicator {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.5rem;
+}
+
+/* Status Dot */
+.status-dot {
+  position: relative;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  transition: all 0.3s ease;
+}
+
+.status-dot.success {
+  background-color: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+}
+
+.status-dot.error {
+  background-color: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2);
+  animation: pulse-error 2s infinite;
+}
+
+.status-dot.warning {
+  background-color: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);
+}
+
+.status-dot.processing {
+  background-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+  animation: pulse-processing 1.5s infinite;
+}
+
+.status-dot.ready {
+  background-color: #059669;
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.2);
+}
+
+.status-dot.neutral {
+  background-color: #6b7280;
+  box-shadow: 0 0 0 3px rgba(107, 114, 128, 0.2);
+}
+
+/* Audio Level Indicator */
+.audio-level-indicator {
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  right: -2px;
+  bottom: -2px;
+  border: 2px solid rgba(16, 185, 129, 0.6);
+  border-radius: 50%;
+  animation: pulse-audio 0.5s infinite;
+}
+
+/* Loading Ring */
+.loading-ring {
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  right: -3px;
+  bottom: -3px;
+  border: 2px solid transparent;
+  border-top: 2px solid currentColor;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+/* Status Text */
+.status-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.status-title {
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: #1f2937;
+  line-height: 1.2;
+}
+
+.status-description {
+  font-size: 0.75rem;
+  color: #6b7280;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Status Badges */
+.status-badges {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
+}
+
+.status-badge {
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  border-radius: 4px;
+  background-color: #f3f4f6;
+  border: 1px solid #e5e7eb;
+  transition: all 0.2s ease;
+}
+
+.status-badge:hover {
+  background-color: #e5e7eb;
+  transform: scale(1.1);
+}
+
+.status-badge.engine {
+  background-color: #ddd6fe;
+  border-color: #c4b5fd;
+}
+
+.status-badge.microphone {
+  background-color: #bfdbfe;
+  border-color: #93c5fd;
+}
+
+.status-badge.recording {
+  background-color: #fecaca;
+  border-color: #fca5a5;
+  animation: pulse-badge 2s infinite;
+}
+
+.status-badge.processing {
+  background-color: #fde68a;
+  border-color: #fcd34d;
+  animation: spin-badge 2s linear infinite;
+}
+
+/* Animations */
+@keyframes pulse-error {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+
+@keyframes pulse-processing {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 0.8;
+  }
+}
+
+@keyframes pulse-audio {
+  0%, 100% {
+    opacity: 0.3;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.8;
+    transform: scale(1.2);
+  }
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pulse-badge {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+
+@keyframes spin-badge {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Mobile responsiveness */
+@media (max-width: 768px) {
+  .status-indicator {
+    gap: 0.75rem;
+  }
+  
+  .status-text {
+    min-width: 0;
+    flex: 1;
+  }
+  
+  .status-description {
+    max-width: 150px;
+  }
+  
+  .status-badges {
+    gap: 0.125rem;
+  }
+  
+  .status-badge {
+    width: 18px;
+    height: 18px;
+    font-size: 10px;
+  }
+}
+
+/* Dark mode */
+@media (prefers-color-scheme: dark) {
+  .status-title {
+    color: #f9fafb;
+  }
+  
+  .status-description {
+    color: #9ca3af;
+  }
+  
+  .status-badge {
+    background-color: #374151;
+    border-color: #4b5563;
+  }
+  
+  .status-badge:hover {
+    background-color: #4b5563;
+  }
+  
+  .status-badge.engine {
+    background-color: #4c1d95;
+    border-color: #6d28d9;
+  }
+  
+  .status-badge.microphone {
+    background-color: #1e3a8a;
+    border-color: #2563eb;
+  }
+  
+  .status-badge.recording {
+    background-color: #7f1d1d;
+    border-color: #dc2626;
+  }
+  
+  .status-badge.processing {
+    background-color: #92400e;
+    border-color: #d97706;
+  }
+}
