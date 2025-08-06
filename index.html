@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Offline Voice Notetaker</title>
+    <meta name="description" content="Offline voice note-taking with real-time speech recognition. No data leaves your computer." />
+    
+    <!-- PWA Meta Tags -->
+    <meta name="theme-color" content="#000000" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
+    
+    <!-- COOP/COEP Headers for SharedArrayBuffer support -->
+    <script>
+      // Check for SharedArrayBuffer support
+      if (typeof SharedArrayBuffer === 'undefined') {
+        console.warn('SharedArrayBuffer is not available. Some features may not work correctly.');
+      }
+      
+      // Check for AudioWorklet support
+      if (typeof AudioWorklet === 'undefined') {
+        console.warn('AudioWorklet is not available. Falling back to ScriptProcessorNode.');
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

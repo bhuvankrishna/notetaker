@@ -1,0 +1,83 @@
+{
+  "name": "offline-voice-notetaker-react",
+  "version": "1.0.0",
+  "description": "React web application for offline voice note-taking with real-time speech recognition",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "lint": "eslint src --ext .js,.jsx,.ts,.tsx --fix",
+    "format": "prettier --write \"src/**/*.{js,jsx,ts,tsx,json,css,html}\"",
+    "type-check": "tsc --noEmit",
+    "clean": "rimraf dist",
+    "build:wasm": "bash scripts/build-whisper-wasm.sh",
+    "models:download": "node scripts/download-whisper-models.js recommended",
+    "models:list": "node scripts/download-whisper-models.js list",
+    "wasm:build": "node scripts/build-whisper-wasm.js",
+    "setup": "npm install && bash scripts/setup-whisper.sh",
+    "emscripten:setup": "bash scripts/setup-emscripten.sh",
+    "whisper:setup": "bash scripts/setup-whisper.sh",
+    "verify": "node scripts/verify-setup.js",
+    "test": "vitest",
+    "test:ui": "vitest --ui",
+    "test:watch": "vitest --watch"
+  },
+  "dependencies": {
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "zustand": "^4.4.7",
+    "idb": "^7.1.1",
+    "@tanstack/react-query": "^4.36.1",
+    "@tensorflow/tfjs": "^4.15.0",
+    "@tensorflow/tfjs-backend-webgl": "^4.15.0",
+    "onnxruntime-web": "^1.16.3"
+  },
+  "devDependencies": {
+    "@types/react": "^18.2.45",
+    "@types/react-dom": "^18.2.18",
+    "@types/node": "^20.10.4",
+    "@vitejs/plugin-react": "^4.2.1",
+    "@rollup/plugin-commonjs": "^25.0.7",
+    "@rollup/plugin-node-resolve": "^15.2.3",
+    "@typescript-eslint/eslint-plugin": "^6.13.1",
+    "@typescript-eslint/parser": "^6.13.1",
+    "@vitejs/plugin-legacy": "^5.2.0",
+    "archiver": "^6.0.2",
+    "eslint": "^8.54.0",
+    "eslint-plugin-import": "^2.29.0",
+    "eslint-plugin-react": "^7.33.2",
+    "eslint-plugin-react-hooks": "^4.6.0",
+    "fs-extra": "^11.2.0",
+    "prettier": "^3.1.0",
+    "rimraf": "^5.0.5",
+    "rollup-plugin-copy": "^3.5.0",
+    "sharp": "^0.33.1",
+    "terser": "^5.26.0",
+    "typescript": "^5.3.2",
+    "vite": "^5.0.5",
+    "vite-plugin-static-copy": "^1.0.0",
+    "vite-plugin-wasm": "^3.3.0",
+    "vitest": "^1.0.4"
+  },
+  "keywords": [
+    "react",
+    "voice-recognition",
+    "speech-to-text",
+    "offline",
+    "webassembly",
+    "whisper",
+    "web-app"
+  ],
+  "author": "Voice Note-Taker Team",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  },
+  "browserslist": [
+    "Chrome >= 116",
+    "Firefox >= 119",
+    "Safari >= 16"
+  ]
+}
