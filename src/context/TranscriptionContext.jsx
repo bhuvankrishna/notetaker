@@ -90,6 +90,8 @@ export const TranscriptionProvider = ({ children }) => {
   useEffect(() => {
     const initializeEngine = async () => {
       try {
+        console.log('[TranscriptionContext] Initializing transcription engine...');
+        
         // Import transcription engine dynamically
         const { TranscriptionEngine } = await import('../services/TranscriptionEngine');
         
@@ -97,6 +99,7 @@ export const TranscriptionProvider = ({ children }) => {
         
         // Set up callbacks
         transcriptionEngineRef.current.onTranscription = (text, confidence) => {
+          console.log('[TranscriptionContext] Received transcription:', text);
           dispatch({
             type: 'ADD_TRANSCRIPTION',
             payload: { text, confidence }
@@ -104,18 +107,20 @@ export const TranscriptionProvider = ({ children }) => {
         };
         
         transcriptionEngineRef.current.onError = (error) => {
-          console.error('Transcription error:', error);
+          console.error('[TranscriptionContext] Transcription error:', error);
           dispatch({ type: 'SET_ERROR', payload: error.message });
         };
         
         // Initialize engine
+        console.log('[TranscriptionContext] Starting engine initialization...');
         await transcriptionEngineRef.current.initialize();
+        console.log('[TranscriptionContext] Engine initialized successfully');
         
         dispatch({ type: 'SET_INITIALIZED', payload: true });
         
       } catch (error) {
-        console.error('Failed to initialize transcription engine:', error);
-        dispatch({ type: 'SET_ERROR', payload: 'Failed to initialize transcription engine' });
+        console.error('[TranscriptionContext] Failed to initialize transcription engine:', error);
+        dispatch({ type: 'SET_ERROR', payload: `Failed to initialize transcription engine: ${error.message}` });
       }
     };
 
@@ -130,6 +135,40 @@ export const TranscriptionProvider = ({ children }) => {
       }
     };
   }, []);
+
+  // Define processAudioQueue first
+  const processAudioQueue = useCallback(async () => {
+    if (isProcessingRef.current || audioQueueRef.current.length === 0) {
+      processTimeoutRef.current = null;
+      return;
+    }
+
+    isProcessingRef.current = true;
+    dispatch({ type: 'SET_PROCESSING', payload: true });
+
+    try {
+      // Process audio chunks
+      const chunks = audioQueueRef.current.splice(0, 10); // Process up to 10 chunks
+      console.log('[TranscriptionContext] Processing', chunks.length, 'audio chunks');
+      
+      for (const chunk of chunks) {
+        if (transcriptionEngineRef.current && state.isRunning) {
+          await transcriptionEngineRef.current.processAudio(chunk);
+        }
+      }
+    } catch (error) {
+      console.error('[TranscriptionContext] Error processing audio queue:', error);
+    } finally {
+      isProcessingRef.current = false;
+      dispatch({ type: 'SET_PROCESSING', payload: false });
+      processTimeoutRef.current = null;
+      
+      // Schedule next processing if there's more audio
+      if (audioQueueRef.current.length > 0 && state.isRunning) {
+        processTimeoutRef.current = setTimeout(() => processAudioQueue(), 250);
+      }
+    }
+  }, [state.isRunning]);
 
   // Update engine configuration when settings change
   useEffect(() => {
@@ -147,8 +186,16 @@ export const TranscriptionProvider = ({ children }) => {
 
   // Set up audio processing
   useEffect(() => {
+    if (!addAudioCallback) {
+      console.log('[TranscriptionContext] addAudioCallback not available');
+      return;
+    }
+
+    console.log('[TranscriptionContext] Setting up audio callback');
     const removeAudioCallback = addAudioCallback((audioData) => {
       if (state.isRunning && transcriptionEngineRef.current) {
+        console.log('[TranscriptionContext] Received audio data, level:', audioData.level);
+        
         // Add to queue for processing
         audioQueueRef.current.push(audioData);
         
@@ -159,61 +206,37 @@ export const TranscriptionProvider = ({ children }) => {
         
         // Schedule processing if not already processing
         if (!isProcessingRef.current && !processTimeoutRef.current) {
-          processTimeoutRef.current = setTimeout(processAudioQueue, 100);
+          processTimeoutRef.current = setTimeout(() => processAudioQueue(), 100);
         }
+      } else if (audioData.level > 0.01) {
+        console.log('[TranscriptionContext] Audio data received but not processing - running:', state.isRunning, 'engine:', !!transcriptionEngineRef.current);
       }
     });
 
     return removeAudioCallback;
   }, [state.isRunning, addAudioCallback]);
 
-  const processAudioQueue = useCallback(async () => {
-    if (isProcessingRef.current || audioQueueRef.current.length === 0) {
-      processTimeoutRef.current = null;
-      return;
-    }
-
-    isProcessingRef.current = true;
-    dispatch({ type: 'SET_PROCESSING', payload: true });
-
-    try {
-      // Process audio chunks
-      const chunks = audioQueueRef.current.splice(0, 10); // Process up to 10 chunks
-      
-      for (const chunk of chunks) {
-        if (transcriptionEngineRef.current && state.isRunning) {
-          await transcriptionEngineRef.current.processAudio(chunk);
-        }
-      }
-    } catch (error) {
-      console.error('Error processing audio queue:', error);
-    } finally {
-      isProcessingRef.current = false;
-      dispatch({ type: 'SET_PROCESSING', payload: false });
-      processTimeoutRef.current = null;
-      
-      // Schedule next processing if there's more audio
-      if (audioQueueRef.current.length > 0 && state.isRunning) {
-        processTimeoutRef.current = setTimeout(processAudioQueue, 250);
-      }
-    }
-  }, [state.isRunning]);
-
   const startTranscription = useCallback(async () => {
     try {
+      console.log('[TranscriptionContext] startTranscription called, initialized:', state.isInitialized, 'running:', state.isRunning);
+      
       if (!state.isInitialized) {
         throw new Error('Transcription engine not initialized');
       }
       
-      if (state.isRunning) return;
+      if (state.isRunning) {
+        console.log('[TranscriptionContext] Transcription already running');
+        return;
+      }
       
+      console.log('[TranscriptionContext] Starting transcription engine...');
       await transcriptionEngineRef.current.start();
       dispatch({ type: 'SET_RUNNING', payload: true });
       
-      console.log('Transcription started');
+      console.log('[TranscriptionContext] Transcription started successfully');
       
     } catch (error) {
-      console.error('Failed to start transcription:', error);
+      console.error('[TranscriptionContext] Failed to start transcription:', error);
       dispatch({ type: 'SET_ERROR', payload: error.message });
       throw error;
     }
@@ -298,6 +321,7 @@ export const TranscriptionProvider = ({ children }) => {
 
   const value = {
     ...state,
+    transcriptionEngine: transcriptionEngineRef.current,
     startTranscription,
     stopTranscription,
     clearTranscriptions,

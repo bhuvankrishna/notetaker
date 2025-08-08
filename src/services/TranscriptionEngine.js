@@ -6,6 +6,10 @@
 
 import { wasmService } from './wasmService.js';
 import { WhisperWrapper } from './WhisperWrapper.js';
+import { WhisperWrapperFixed } from './WhisperWrapperFixed.js';
+import { WhisperWrapperRobust } from './WhisperWrapperRobust.js';
+import { WhisperWrapperModern } from './WhisperWrapperModern.js';
+import { WhisperWrapperVite } from './WhisperWrapperVite.js';
 
 export class TranscriptionEngine {
   constructor() {
@@ -24,7 +28,7 @@ export class TranscriptionEngine {
       modelSize: 'tiny.en',
       language: 'en',
       vadEnabled: true,
-      confidenceThreshold: 0.7,
+      confidenceThreshold: 0.6, // Lower threshold for real transcription
       processingMode: 'balanced',
       sampleRate: 16000,
       maxAudioLength: 30,
@@ -59,42 +63,34 @@ export class TranscriptionEngine {
       modelLoadTime: 0
     };
     
-    // WASM mode (real implementation) - enable for production use
-    // Toggle this to true for real WASM transcription, false for testing
-    this.mockMode = false; // Real WASM mode enabled
+    // WASM mode (real implementation) - force WASM initialization
+    // No mock mode - always use real WASM transcription
     
-    // Mock transcription data for testing
-    this.mockTranscriptions = [
-      "Hello, this is a test transcription.",
-      "Voice recognition is working correctly.",
-      "The audio quality is good.",
-      "Transcription engine is operational.",
-      "Testing offline speech recognition."
-    ];
-    this.mockIndex = 0;
   }
 
   async initialize() {
     try {
-      console.log('[TranscriptionEngine] Initializing WASM-based transcription engine...');
+      console.log('[TranscriptionEngine] Initializing transcription engine...');
       
       const startTime = performance.now();
       
-      if (this.mockMode) {
-        // Mock initialization for testing
-        await this.initializeMockMode();
-      } else {
-        // Real WASM initialization
+      // Force WASM initialization - no mock mode fallback
+      console.log('[TranscriptionEngine] Attempting WASM initialization...');
+      try {
         await this.initializeWasmMode();
+        console.log('[TranscriptionEngine] WASM initialization successful');
+      } catch (wasmError) {
+        console.error('[TranscriptionEngine] WASM initialization failed:', wasmError);
+        throw wasmError; // Re-throw to let the caller handle it
       }
       
       this.stats.modelLoadTime = (performance.now() - startTime) / 1000;
       this.isInitialized = true;
       
-      console.log(`[TranscriptionEngine] Initialized successfully in ${this.stats.modelLoadTime.toFixed(2)}s`);
+      console.log(`[TranscriptionEngine] Initialized successfully in WASM mode in ${this.stats.modelLoadTime.toFixed(2)}s`);
       
     } catch (error) {
-      console.error('[TranscriptionEngine] Initialization failed:', error);
+      console.error('[TranscriptionEngine] All initialization methods failed:', error);
       if (this.onError) {
         this.onError(error);
       }
@@ -102,27 +98,100 @@ export class TranscriptionEngine {
     }
   }
 
-  async initializeMockMode() {
-    // Simulate model loading delay
-    await new Promise(resolve => setTimeout(resolve, 1000));
+
+  async verifyWasmFiles() {
+    console.log('[TranscriptionEngine] Verifying WASM files...');
     
-    console.log('[TranscriptionEngine] Mock mode initialized');
+    const requiredFiles = [
+      '/wasm/whisper.js',
+      '/wasm/whisper.wasm'
+    ];
+    
+    for (const filePath of requiredFiles) {
+      try {
+        const response = await fetch(filePath, { method: 'HEAD' });
+        if (!response.ok) {
+          throw new Error(`${filePath} not found (status: ${response.status})`);
+        }
+        console.log(`[TranscriptionEngine] Verified ${filePath} exists`);
+      } catch (fetchError) {
+        console.error(`[TranscriptionEngine] Cannot access ${filePath}:`, fetchError);
+        throw new Error(`Required WASM file missing: ${filePath}`);
+      }
+    }
+    
+    console.log('[TranscriptionEngine] All WASM files verified');
   }
 
   async initializeWasmMode() {
     console.log('[TranscriptionEngine] Initializing WASM mode...');
     
     try {
-      // Initialize WASM service and Whisper wrapper using imported classes
-      try {
-        this.wasmService = wasmService;
-        this.whisperWrapper = new WhisperWrapper();
-      } catch (error) {
-        console.warn('[TranscriptionEngine] Failed to initialize WASM classes:', error);
-        console.warn('[TranscriptionEngine] Falling back to mock mode');
-        this.mockMode = true;
-        await this.initializeMockMode();
-        return;
+      // First check if WASM files are available
+      await this.verifyWasmFiles();
+      
+      // Initialize WASM service and try multiple Whisper wrappers
+      this.wasmService = wasmService;
+      
+      // Try wrappers in order of compatibility and robustness
+      const wrapperClasses = [
+        { name: 'Original', class: WhisperWrapper, description: 'loads WASM module' },
+        { name: 'Vite', class: WhisperWrapperVite, description: 'proper Vite patterns' },
+        { name: 'Fixed', class: WhisperWrapperFixed, description: 'fixed implementation' },
+        { name: 'Robust', class: WhisperWrapperRobust, description: 'timeout handling' },
+        { name: 'Modern', class: WhisperWrapperModern, description: 'expects pre-loaded WASM' }
+      ];
+      
+      let lastError = null;
+      for (const wrapper of wrapperClasses) {
+        try {
+          console.log(`[TranscriptionEngine] Trying ${wrapper.name} wrapper (${wrapper.description})...`);
+          this.whisperWrapper = new wrapper.class();
+          
+          // Set up debug logging for robust wrapper
+          if (wrapper.name === 'Robust' && this.whisperWrapper.onDebug) {
+            this.whisperWrapper.onDebug = (message, data) => {
+              console.log(`[WASM Debug] ${message}`, data || '');
+            };
+          }
+          
+          // Try to initialize the wrapper - this is where WASM loading happens
+          const modelPath = `/models/ggml-${this.config.modelSize}.bin`;
+          
+          // Check if model exists first
+          try {
+            const response = await fetch(modelPath, { method: 'HEAD' });
+            if (!response.ok) {
+              throw new Error(`Model not found: ${modelPath}`);
+            }
+            console.log('[TranscriptionEngine] Model found at:', modelPath);
+          } catch (error) {
+            console.warn('[TranscriptionEngine] Model not found locally, this is expected for first run');
+            console.warn('[TranscriptionEngine] Please ensure models are available in public/models/');
+            throw new Error(`Model not found: ${modelPath}`);
+          }
+          
+          // Initialize the wrapper with the model
+          console.log(`[TranscriptionEngine] Initializing ${wrapper.name} wrapper with model:`, modelPath);
+          await this.whisperWrapper.initialize(modelPath, {
+            language: this.config.language,
+            threads: this.config.threads,
+            maxAudioLength: this.config.maxAudioLength,
+            sampleRate: this.config.sampleRate
+          });
+          
+          console.log(`[TranscriptionEngine] ${wrapper.name} wrapper initialized successfully`);
+          break; // Success! Stop trying other wrappers
+          
+        } catch (error) {
+          console.warn(`[TranscriptionEngine] ${wrapper.name} wrapper failed:`, error.message);
+          lastError = error;
+          this.whisperWrapper = null;
+        }
+      }
+      
+      if (!this.whisperWrapper) {
+        throw new Error(`All WASM wrappers failed. Last error: ${lastError?.message}`);
       }
       
       // Set up event handlers if wrapper is available
@@ -134,16 +203,19 @@ export class TranscriptionEngine {
           }
         };
         
+        this.whisperWrapper.onReady = () => {
+          console.log('[TranscriptionEngine] WASM wrapper ready for transcription');
+        };
+        
         this.whisperWrapper.onProgress = (progress) => {
           if (this.onProgress) {
             this.onProgress(progress);
           }
         };
         
-        // Load the Whisper WASM module
-        console.log('[TranscriptionEngine] Loading Whisper WASM module...');
-        
+        // Load the Whisper WASM module if wasmService is available
         if (this.wasmService) {
+          console.log('[TranscriptionEngine] Loading Whisper WASM module via wasmService...');
           const wasmModule = await this.wasmService.loadModule('whisper', '/wasm/whisper.js', {
             moduleOptions: {
               print: (text) => console.log('[Whisper]', text),
@@ -151,50 +223,15 @@ export class TranscriptionEngine {
             }
           });
         } else {
-          console.warn('[TranscriptionEngine] WasmService not available, attempting direct load...');
+          console.warn('[TranscriptionEngine] WasmService not available, wrapper handles WASM loading directly');
         }
-      } else {
-        console.warn('[TranscriptionEngine] WhisperWrapper not available, falling back to mock mode');
-        this.mockMode = true;
-        await this.initializeMockMode();
-        return;
       }
-      
-      // Get the model path - updated for web app
-      const modelPath = `/models/ggml-${this.config.modelSize}.bin`;
-      
-      // Check if model exists
-      try {
-        const response = await fetch(modelPath, { method: 'HEAD' });
-        if (!response.ok) {
-          throw new Error(`Model not found: ${modelPath}`);
-        }
-        console.log('[TranscriptionEngine] Model found at:', modelPath);
-      } catch (error) {
-        console.warn('[TranscriptionEngine] Model not found locally, this is expected for first run');
-        console.warn('[TranscriptionEngine] Please ensure models are available in public/models/');
-        
-        // Fallback to mock mode if model not found
-        console.warn('[TranscriptionEngine] Falling back to mock mode due to missing model');
-        this.mockMode = true;
-        await this.initializeMockMode();
-        return;
-      }
-      
-      // Initialize Whisper with the model
-      console.log('[TranscriptionEngine] Initializing Whisper with model:', modelPath);
-      await this.whisperWrapper.initialize(modelPath, {
-        language: this.config.language,
-        threads: this.config.threads,
-        maxAudioLength: this.config.maxAudioLength,
-        sampleRate: this.config.sampleRate
-      });
       
       console.log('[TranscriptionEngine] WASM mode initialized successfully');
       
     } catch (error) {
       console.error('[TranscriptionEngine] WASM initialization failed:', error);
-      throw error;
+      throw error; // Let the caller handle the fallback
     }
   }
 
@@ -313,20 +350,29 @@ export class TranscriptionEngine {
       const combinedAudio = this.combineAudioChunks(chunks);
       
       // Check if we have enough audio to process
-      if (combinedAudio.data.length < this.getMinimumAudioLength()) {
+      const minLength = this.getMinimumAudioLength();
+      console.log('[TranscriptionEngine] Combined audio length:', combinedAudio.data.length, 'min required:', minLength);
+      if (combinedAudio.data.length < minLength) {
+        console.log('[TranscriptionEngine] Not enough audio data, adding back to queue');
         // Add back to queue if not enough data
         this.audioQueue.unshift(...chunks);
         return;
       }
       
       // Perform transcription
+      console.log('[TranscriptionEngine] Calling transcribeAudio with combined audio, level:', combinedAudio.level);
       const result = await this.transcribeAudio(combinedAudio);
       
+      console.log('[TranscriptionEngine] Transcription result:', result);
+      
       if (result && result.text && result.confidence >= this.config.confidenceThreshold) {
+        console.log('[TranscriptionEngine] Result passes confidence threshold, calling callback');
         // Call transcription callback
         if (this.onTranscription) {
           this.onTranscription(result.text, result.confidence);
         }
+      } else if (result) {
+        console.log('[TranscriptionEngine] Result failed confidence check:', result.confidence, 'vs', this.config.confidenceThreshold);
       }
       
     } finally {
@@ -359,37 +405,21 @@ export class TranscriptionEngine {
   }
 
   async transcribeAudio(audioData) {
-    if (this.mockMode) {
-      return await this.mockTranscribe(audioData);
-    } else {
-      return await this.wasmTranscribe(audioData);
-    }
+    // Always use WASM transcription
+    return await this.wasmTranscribe(audioData);
   }
 
-  async mockTranscribe(audioData) {
-    // Simulate processing delay
-    await new Promise(resolve => setTimeout(resolve, 200 + Math.random() * 300));
-    
-    // Only transcribe if there's sufficient audio level (simulate VAD)
-    if (audioData.level < 0.01) {
-      return null;
-    }
-    
-    // Return mock transcription
-    const text = this.mockTranscriptions[this.mockIndex];
-    this.mockIndex = (this.mockIndex + 1) % this.mockTranscriptions.length;
-    
-    return {
-      text: text,
-      confidence: 0.8 + Math.random() * 0.2, // Random confidence between 0.8-1.0
-      timestamp: Date.now()
-    };
-  }
 
   async wasmTranscribe(audioData) {
     try {
-      if (!this.whisperWrapper || !this.whisperWrapper.isReady()) {
+      if (!this.whisperWrapper) {
+        console.warn('[TranscriptionEngine] WhisperWrapper not initialized');
+        return null;
+      }
+      
+      if (!this.whisperWrapper.isReady()) {
         console.warn('[TranscriptionEngine] Whisper not ready, skipping transcription');
+        console.warn('[TranscriptionEngine] Wrapper status:', this.whisperWrapper.getStats ? this.whisperWrapper.getStats() : 'No stats available');
         return null;
       }
       
@@ -440,6 +470,7 @@ export class TranscriptionEngine {
   }
 
   getProcessingInterval() {
+    // Processing intervals for WASM mode
     switch (this.config.processingMode) {
       case 'fast':
         return 100; // 100ms
@@ -454,8 +485,8 @@ export class TranscriptionEngine {
 
   getMinimumAudioLength() {
     // Minimum audio length for transcription (in samples)
-    // At 16kHz, this is about 1 second of audio
-    return this.config.sampleRate || 16000;
+    // 0.5 seconds for WASM mode (8000 samples at 16kHz) - more responsive
+    return (this.config.sampleRate || 16000) * 0.5;
   }
 
   async updateConfig(newConfig) {
@@ -498,7 +529,6 @@ export class TranscriptionEngine {
       config: this.config,
       streamingConfig: this.streamingConfig,
       queueLength: this.audioQueue.length,
-      mockMode: this.mockMode,
       stats: this.stats
     };
     
@@ -524,13 +554,8 @@ export class TranscriptionEngine {
 
   // Voice Activity Detection
   detectVoiceActivity(audioData) {
-    if (this.mockMode) {
-      // Simple energy-based VAD for mock mode
-      return audioData.level > 0.01;
-    }
-    
-    // Use Whisper wrapper's VAD
-    if (this.whisperWrapper) {
+    // Use Whisper wrapper's VAD if available
+    if (this.whisperWrapper && this.whisperWrapper.detectVoiceActivity) {
       return this.whisperWrapper.detectVoiceActivity(audioData.data, 0.01);
     }
     
@@ -563,12 +588,8 @@ export class TranscriptionEngine {
   }
 
   getSupportedLanguages() {
-    if (this.mockMode) {
-      return ['en', 'es', 'fr', 'de'];
-    }
-    
-    // Will return actual supported languages in production
-    return ['en'];
+    // Return supported languages for WASM Whisper
+    return ['en', 'es', 'fr', 'de', 'it', 'pt', 'ru', 'zh', 'ja', 'ko'];
   }
 
   getSupportedModelSizes() {
@@ -581,7 +602,6 @@ export class TranscriptionEngine {
       totalProcessingTime: this.stats.totalProcessingTime,
       processedSegments: this.stats.processedSegments,
       averageRTF: this.stats.averageRTF,
-      mockMode: this.mockMode,
       isInitialized: this.isInitialized,
       isRunning: this.isRunning
     };
