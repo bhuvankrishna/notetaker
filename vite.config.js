@@ -3,16 +3,22 @@ import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
 import wasm from 'vite-plugin-wasm';
+import { wasmContentTypePlugin } from './vite-wasm-plugin.js';
 
 export default defineConfig({
   plugins: [
     react(),
     wasm(),
+    wasmContentTypePlugin(),
     viteStaticCopy({
       targets: [
         {
           src: 'public/models/*',
           dest: 'models'
+        },
+        {
+          src: 'public/wasm/*',
+          dest: '.'
         },
         {
           src: 'public/wasm/*',
