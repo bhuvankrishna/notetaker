@@ -151,8 +151,8 @@ export class AudioManager {
 
       console.log('[AudioManager] Loading AudioWorklet processor...');
       
-      // Load the AudioWorklet processor module - updated path for React app
-      const workletUrl = new URL('/src/services/audio-worklet-processor.js', window.location.origin);
+      // Load the AudioWorklet processor module - from public directory
+      const workletUrl = '/audio-worklet-processor.js';
       await this.audioContext.audioWorklet.addModule(workletUrl);
       
       console.log('[AudioManager] AudioWorklet processor loaded successfully');

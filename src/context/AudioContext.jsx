@@ -62,11 +62,22 @@ export const AudioProvider = ({ children }) => {
   const audioCallbacksRef = useRef([]);
   const animationFrameRef = useRef(null);
 
-  // Cleanup on unmount
+  // Initialize and check permissions on mount
   useEffect(() => {
+    const initPermissions = async () => {
+      try {
+        await checkPermissions();
+      } catch (error) {
+        // Silently handle permission check errors
+      }
+    };
+    
+    initPermissions();
+    
     return () => {
       cleanup();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const cleanup = useCallback(async () => {
@@ -115,12 +126,24 @@ export const AudioProvider = ({ children }) => {
       
       dispatch({ type: 'RESET_STATE' });
     } catch (error) {
-      console.error('Error during audio cleanup:', error);
+      // Cleanup error - continue silently
     }
   }, [state.stream]);
 
   const checkPermissions = useCallback(async () => {
     try {
+      // Check if we're in a secure context first
+      if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+        dispatch({ type: 'SET_PERMISSION_STATUS', payload: 'prompt' });
+        return 'prompt';
+      }
+      
+      // Check if getUserMedia is available
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        dispatch({ type: 'SET_PERMISSION_STATUS', payload: 'prompt' });
+        return 'prompt';
+      }
+      
       const result = await navigator.permissions.query({ name: 'microphone' });
       dispatch({ type: 'SET_PERMISSION_STATUS', payload: result.state });
       
@@ -131,7 +154,6 @@ export const AudioProvider = ({ children }) => {
       
       return result.state;
     } catch (error) {
-      console.error('Failed to check microphone permissions:', error);
       dispatch({ type: 'SET_PERMISSION_STATUS', payload: 'prompt' });
       return 'prompt';
     }
@@ -141,14 +163,24 @@ export const AudioProvider = ({ children }) => {
     try {
       dispatch({ type: 'SET_ERROR', payload: null });
       
+      // Check if we're on HTTPS or localhost
+      if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+        throw new Error('HTTPS_REQUIRED: Microphone access requires HTTPS or localhost');
+      }
+      
+      // Check if getUserMedia is available
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error('GETUSERMEDIA_NOT_SUPPORTED: Your browser does not support microphone access');
+      }
+      
       const constraints = {
         audio: {
-          sampleRate: 16000,
-          channelCount: 1,
-          echoCancellation: settings.echoCancellation,
-          noiseSuppression: settings.noiseReduction,
-          autoGainControl: settings.autoGainControl,
-          latency: 0.01
+          sampleRate: { ideal: 16000, min: 8000, max: 48000 },
+          channelCount: { ideal: 1 },
+          echoCancellation: settings.echoCancellation !== false,
+          noiseSuppression: settings.noiseReduction !== false,
+          autoGainControl: settings.autoGainControl !== false,
+          latency: { ideal: 0.01, max: 0.1 }
         },
         video: false
       };
@@ -160,21 +192,47 @@ export const AudioProvider = ({ children }) => {
       
       return stream;
     } catch (error) {
-      console.error('Microphone permission denied:', error);
       
-      let errorMessage = 'Failed to access microphone: ';
+      let errorMessage = 'Unable to get microphone access: ';
+      let permissionStatus = 'denied';
       
-      if (error.name === 'NotAllowedError') {
-        errorMessage += 'Permission denied. Please allow microphone access.';
-        dispatch({ type: 'SET_PERMISSION_STATUS', payload: 'denied' });
+      if (error.message?.includes('HTTPS_REQUIRED')) {
+        errorMessage += 'This page must be served over HTTPS to access the microphone. Please use https:// or access via localhost.';
+        permissionStatus = 'prompt';
+      } else if (error.message?.includes('GETUSERMEDIA_NOT_SUPPORTED')) {
+        errorMessage += 'Your browser does not support microphone access. Please update your browser or try a different one.';
+        permissionStatus = 'prompt';
+      } else if (error.name === 'NotAllowedError') {
+        errorMessage += 'Permission denied. Click the microphone icon in your browser\'s address bar and allow access, then refresh the page.';
+        permissionStatus = 'denied';
       } else if (error.name === 'NotFoundError') {
-        errorMessage += 'No microphone found.';
+        errorMessage += 'No microphone found. Please connect a microphone and refresh the page.';
+        permissionStatus = 'prompt';
       } else if (error.name === 'NotReadableError') {
-        errorMessage += 'Microphone is in use by another application.';
+        errorMessage += 'Microphone is in use by another application. Please close other applications using the microphone and try again.';
+        permissionStatus = 'prompt';
+      } else if (error.name === 'OverconstrainedError') {
+        errorMessage += 'Your microphone does not support the required audio settings. The application will try with default settings.';
+        // Try again with more relaxed constraints
+        try {
+          const fallbackConstraints = { audio: true, video: false };
+          const stream = await navigator.mediaDevices.getUserMedia(fallbackConstraints);
+          dispatch({ type: 'SET_STREAM', payload: stream });
+          dispatch({ type: 'SET_PERMISSION_STATUS', payload: 'granted' });
+          return stream;
+        } catch (fallbackError) {
+          errorMessage += ' Fallback attempt also failed: ' + fallbackError.message;
+        }
+        permissionStatus = 'denied';
+      } else if (error.name === 'SecurityError') {
+        errorMessage += 'Access blocked due to security restrictions. Make sure you\'re on a secure connection (HTTPS).';
+        permissionStatus = 'denied';
       } else {
-        errorMessage += error.message || 'Unknown error occurred.';
+        errorMessage += error.message || 'An unknown error occurred. Please check your browser settings and try again.';
+        permissionStatus = 'prompt';
       }
       
+      dispatch({ type: 'SET_PERMISSION_STATUS', payload: permissionStatus });
       dispatch({ type: 'SET_ERROR', payload: errorMessage });
       throw new Error(errorMessage);
     }
@@ -192,10 +250,6 @@ export const AudioProvider = ({ children }) => {
         await audioContextRef.current.resume();
       }
 
-      console.log('Audio context initialized:', {
-        sampleRate: audioContextRef.current.sampleRate,
-        state: audioContextRef.current.state
-      });
 
       return audioContextRef.current;
     } catch (error) {
@@ -221,10 +275,25 @@ export const AudioProvider = ({ children }) => {
       gainNode.gain.value = settings.microphoneGain || 1.0;
       
       // Try to use AudioWorklet, fallback to ScriptProcessor
+      let workletSuccess = false;
       try {
-        await setupAudioWorklet(audioContext);
+        if (audioContext.audioWorklet && typeof audioContext.audioWorklet.addModule === 'function') {
+          console.log('[AudioContext] Attempting to use AudioWorklet...');
+          await setupAudioWorklet(audioContext);
+          workletSuccess = true;
+          console.log('[AudioContext] AudioWorklet setup successful');
+        } else {
+          console.log('[AudioContext] AudioWorklet not supported');
+          throw new Error('AudioWorklet not supported');
+        }
       } catch (workletError) {
-        console.warn('AudioWorklet not supported, using ScriptProcessor fallback');
+        console.log('[AudioContext] AudioWorklet setup failed:', workletError.message, 'falling back to ScriptProcessor');
+        // AudioWorklet setup failed, using ScriptProcessor fallback
+        workletSuccess = false;
+      }
+      
+      if (!workletSuccess) {
+        console.log('[AudioContext] Setting up ScriptProcessor fallback');
         setupScriptProcessor(audioContext);
       }
       
@@ -233,7 +302,7 @@ export const AudioProvider = ({ children }) => {
         .connect(gainNode)
         .connect(analyserRef.current);
       
-      if (workletNodeRef.current) {
+      if (workletSuccess && workletNodeRef.current) {
         analyserRef.current.connect(workletNodeRef.current);
       } else if (processorRef.current) {
         analyserRef.current.connect(processorRef.current);
@@ -248,40 +317,82 @@ export const AudioProvider = ({ children }) => {
   }, [settings.microphoneGain]);
 
   const setupAudioWorklet = async (audioContext) => {
-    // Load AudioWorklet processor
-    const workletUrl = new URL('/src/services/audio-worklet-processor.js', import.meta.url);
-    await audioContext.audioWorklet.addModule(workletUrl);
-    
-    // Create AudioWorklet node
-    workletNodeRef.current = new AudioWorkletNode(audioContext, 'voice-note-processor', {
-      processorOptions: {
-        sampleRate: 16000,
-        vadThreshold: 0.01
-      }
-    });
-    
-    // Handle messages from worklet
-    workletNodeRef.current.port.onmessage = (event) => {
-      const { type, data } = event.data;
+    try {
+      // Load AudioWorklet processor
+      const workletUrl = '/audio-worklet-processor.js';
+      await audioContext.audioWorklet.addModule(workletUrl);
       
-      switch (type) {
-        case 'audioData':
-          // Forward to registered callbacks
-          audioCallbacksRef.current.forEach(callback => {
-            callback({
-              data: data.audio,
-              sampleRate: data.sampleRate,
-              timestamp: Date.now(),
-              level: data.level
-            });
-          });
-          break;
+      // Create AudioWorklet node
+      workletNodeRef.current = new AudioWorkletNode(audioContext, 'voice-note-audio-processor', {
+        processorOptions: {
+          inputSampleRate: audioContext.sampleRate,
+          outputSampleRate: 16000,
+          channels: 1,
+          vadThreshold: 0.01,
+          vadEnabled: true
+        }
+      });
+      
+      // Handle messages from worklet
+      workletNodeRef.current.port.onmessage = (event) => {
+        const { type, data } = event.data;
+        console.log('[AudioContext] Received worklet message:', type, data ? 'with data' : 'no data');
         
-        case 'stats':
-          dispatch({ type: 'UPDATE_STATS', payload: data });
-          break;
+        switch (type) {
+          case 'audioData':
+            // Update audio level for visualization
+            dispatch({ type: 'SET_AUDIO_LEVEL', payload: data.audioLevel || 0 });
+            break;
+            
+          case 'processedAudio':
+            console.log('[AudioContext] Processing worklet audio data for', audioCallbacksRef.current.length, 'callbacks');
+            // Forward processed audio to registered callbacks
+            audioCallbacksRef.current.forEach(callback => {
+              callback({
+                data: data.audio,
+                sampleRate: data.sampleRate,
+                timestamp: Date.now(),
+                level: calculateAudioLevel(data.audio)
+              });
+            });
+            break;
+        
+          case 'performanceStats':
+            dispatch({ type: 'UPDATE_STATS', payload: data });
+            break;
+            
+          case 'error':
+            dispatch({ type: 'SET_ERROR', payload: 'Audio processing error: ' + data });
+            break;
+        }
+      };
+      
+      // Handle worklet node errors
+      workletNodeRef.current.onprocessorerror = (event) => {
+        // AudioWorklet processor failed, disconnect and fallback to ScriptProcessor
+        if (workletNodeRef.current) {
+          workletNodeRef.current.disconnect();
+          workletNodeRef.current = null;
+        }
+        
+        // Set up ScriptProcessor fallback
+        const audioContext = audioContextRef.current;
+        if (audioContext && analyserRef.current) {
+          setupScriptProcessor(audioContext);
+          if (processorRef.current) {
+            analyserRef.current.connect(processorRef.current);
+          }
+        }
+      };
+      
+    } catch (error) {
+      // Clean up any partial setup
+      if (workletNodeRef.current) {
+        workletNodeRef.current.disconnect();
+        workletNodeRef.current = null;
       }
-    };
+      throw error;
+    }
   };
 
   const setupScriptProcessor = (audioContext) => {
@@ -294,6 +405,10 @@ export const AudioProvider = ({ children }) => {
       // Calculate audio level
       const level = calculateAudioLevel(channelData);
       dispatch({ type: 'SET_AUDIO_LEVEL', payload: level });
+      
+      if (level > 0.01) { // Only log when there's significant audio
+        console.log('[AudioContext] ScriptProcessor audio level:', level, 'callbacks:', audioCallbacksRef.current.length);
+      }
       
       // Forward to callbacks
       audioCallbacksRef.current.forEach(callback => {
@@ -353,10 +468,8 @@ export const AudioProvider = ({ children }) => {
       dispatch({ type: 'SET_CAPTURING', payload: true });
       sessionStartTimeRef.current = Date.now();
       
-      console.log('Audio capture started');
       
     } catch (error) {
-      console.error('Failed to start audio capture:', error);
       dispatch({ type: 'SET_ERROR', payload: error.message });
       throw error;
     }
@@ -374,10 +487,8 @@ export const AudioProvider = ({ children }) => {
       
       await cleanup();
       
-      console.log('Audio capture stopped');
       
     } catch (error) {
-      console.error('Failed to stop audio capture:', error);
       dispatch({ type: 'SET_ERROR', payload: error.message });
     }
   }, [cleanup]);
