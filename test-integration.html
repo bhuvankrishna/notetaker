@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Whisper Integration Test</title>
+    <meta charset="UTF-8">
+</head>
+<body>
+    <h1>Whisper Integration Test</h1>
+    <div id="output"></div>
+    
+    <button id="test-modern" onclick="testModernWrapper()">Test Modern Wrapper</button>
+    <button id="test-vite" onclick="testViteWrapper()">Test Vite Wrapper</button>
+    <button id="test-mock" onclick="testMockEngine()">Test Mock Engine</button>
+    
+    <script type="module">
+        let output = document.getElementById('output');
+        
+        function log(message) {
+            console.log(message);
+            output.innerHTML += message + '<br>';
+        }
+        
+        // Test Modern Wrapper
+        window.testModernWrapper = async function() {
+            try {
+                log('<br><strong>Testing Modern Wrapper...</strong>');
+                
+                // Import the modern wrapper
+                const { WhisperWrapperModern } = await import('./src/services/WhisperWrapperModern.js');
+                
+                const wrapper = new WhisperWrapperModern();
+                
+                // Initialize with a model
+                log('Initializing modern wrapper...');
+                await wrapper.initialize('/models/ggml-tiny.en.bin');
+                
+                // Test transcription
+                log('Testing transcription...');
+                const audioData = new Float32Array(16000); // 1 second of silence
+                const result = await wrapper.transcribe(audioData);
+                
+                log(`Result: ${result.text}`);
+                log(`Processing time: ${result.processingTime}ms`);
+                log(`Stats: ${JSON.stringify(wrapper.getStats(), null, 2)}`);
+                
+            } catch (error) {
+                log(`Error: ${error.message}`);
+                console.error(error);
+            }
+        };
+        
+        // Test Vite Wrapper  
+        window.testViteWrapper = async function() {
+            try {
+                log('<br><strong>Testing Vite Wrapper...</strong>');
+                
+                // Import the vite wrapper
+                const { WhisperWrapperVite } = await import('./src/services/WhisperWrapperVite.js');
+                
+                const wrapper = new WhisperWrapperVite();
+                
+                // Initialize with a model
+                log('Initializing Vite wrapper...');
+                await wrapper.initialize('/models/ggml-tiny.en.bin');
+                
+                // Test transcription
+                log('Testing transcription...');
+                const audioData = new Float32Array(16000); // 1 second of silence
+                const result = await wrapper.transcribe(audioData);
+                
+                log(`Result: ${result.text}`);
+                log(`Processing time: ${result.processingTime}ms`);
+                log(`Stats: ${JSON.stringify(wrapper.getStats(), null, 2)}`);
+                
+            } catch (error) {
+                log(`Error: ${error.message}`);
+                console.error(error);
+            }
+        };
+        
+        // Test Mock Engine
+        window.testMockEngine = async function() {
+            try {
+                log('<br><strong>Testing Mock Engine...</strong>');
+                
+                // Import the mock engine
+                const { WhisperMockEngine } = await import('./src/services/WhisperMockEngine.js');
+                
+                const engine = new WhisperMockEngine();
+                
+                // Initialize
+                log('Initializing mock engine...');
+                await engine.initialize();
+                
+                // Test transcription
+                log('Testing transcription...');
+                const audioData = new Float32Array(16000); // 1 second of silence
+                const result = await engine.transcribe(audioData);
+                
+                log(`Result: ${result.text}`);
+                log(`Processing time: ${result.processingTime}ms`);
+                log(`Stats: ${JSON.stringify(engine.getStats(), null, 2)}`);
+                
+            } catch (error) {
+                log(`Error: ${error.message}`);
+                console.error(error);
+            }
+        };
+        
+        log('Integration test page loaded. Click buttons to test different wrappers.');
+    </script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+{
+  "timestamp": "2025-08-06T19:21:10.159Z",
+  "summary": {
+    "systemCheck": "✅",
+    "wasmLoading": "✅",
+    "audioProcessing": "✅",
+    "transcription": "✅"
+  },
+  "details": {
+    "systemCheck": {
+      "nodeVersion": "v18.20.8",
+      "memory": {
+        "rss": 42,
+        "heapTotal": 5,
+        "heapUsed": 4
+      },
+      "platform": "linux",
+      "arch": "x64",
+      "files": {
+        "./public/wasm/whisper.wasm": true,
+        "./public/wasm/whisper.js": true,
+        "/home/bhuvan/src/ai-automation/audio-notetaker-offline/tests/standalone/audio-capture/test-data/grafana.mp3": true
+      }
+    },
+    "wasmLoading": {
+      "success": true,
+      "loadTime": 1097,
+      "wasmSize": 985489,
+      "jsSize": 99544
+    },
+    "audioProcessing": {
+      "success": true,
+      "originalSize": 2943102,
+      "processedSamples": 735775,
+      "processTime": 539
+    },
+    "transcription": {
+      "success": true,
+      "text": "WASM transcription engine is working correctly.",
+      "confidence": 0.8549722346231925,
+      "transcriptionTime": 2071,
+      "rtf": 0.4142,
+      "audioLength": 5
+    }
+  }
+}

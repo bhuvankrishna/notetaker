@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Comprehensive WASM Test - Fixed Implementation</title>
+    <meta charset="UTF-8">
+    <style>
+        body { font-family: monospace; padding: 20px; background: #f5f5f5; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .test-section { background: white; padding: 20px; margin: 15px 0; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        #output { background: #1a1a1a; color: #00ff00; padding: 15px; margin: 10px 0; max-height: 400px; overflow-y: auto; border-radius: 4px; font-size: 12px; }
+        .success { color: #00ff00 !important; }
+        .error { color: #ff4444 !important; }
+        .info { color: #4da6ff !important; }
+        .warning { color: #ffaa00 !important; }
+        button { padding: 12px 24px; margin: 8px; font-size: 14px; border: none; border-radius: 4px; cursor: pointer; }
+        .btn-primary { background: #007bff; color: white; }
+        .btn-success { background: #28a745; color: white; }
+        .btn-warning { background: #ffc107; color: black; }
+        .btn-secondary { background: #6c757d; color: white; }
+        .status-indicator { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; }
+        .status-pending { background: #ffc107; }
+        .status-success { background: #28a745; }
+        .status-error { background: #dc3545; }
+        h2 { color: #333; margin-top: 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧪 Comprehensive WASM Test Suite</h1>
+        <p>Testing both the original and fixed WASM implementations</p>
+        
+        <div class="test-section">
+            <h2><span class="status-indicator status-pending"></span>Test 1: Original Implementation</h2>
+            <p>Tests the current WhisperWASMLoader with improved error handling</p>
+            <button class="btn-primary" onclick="testOriginalWASM()">Test Original WASM</button>
+        </div>
+        
+        <div class="test-section">
+            <h2><span class="status-indicator status-pending"></span>Test 2: Fixed Implementation</h2>
+            <p>Tests the new WhisperWASMFixed with proper factory pattern</p>
+            <button class="btn-success" onclick="testFixedWASM()">Test Fixed WASM</button>
+        </div>
+        
+        <div class="test-section">
+            <h2><span class="status-indicator status-pending"></span>Test 3: Simple No-Worker Implementation</h2>
+            <p>Tests WhisperWASMSimple with worker threads disabled</p>
+            <button class="btn-warning" onclick="testSimpleWASM()">Test Simple WASM</button>
+        </div>
+        
+        <div class="test-section">
+            <h2><span class="status-indicator status-pending"></span>Test 4: Function Discovery</h2>
+            <p>Analyzes available functions in all WASM implementations</p>
+            <button class="btn-secondary" onclick="testFunctionDiscovery()">Test Function Discovery</button>
+        </div>
+        
+        <div class="test-section">
+            <h2>📊 Test Output</h2>
+            <div id="output"></div>
+            <button class="btn-secondary" onclick="clearOutput()">Clear Output</button>
+            <button class="btn-secondary" onclick="downloadLog()">Download Log</button>
+        </div>
+    </div>
+    
+    <script type="module">
+        let output = document.getElementById('output');
+        let testLog = [];
+        
+        function log(message, className = '') {
+            const timestamp = new Date().toLocaleTimeString();
+            const fullMessage = `[${timestamp}] ${message}`;
+            console.log(fullMessage);
+            testLog.push(fullMessage);
+            
+            const div = document.createElement('div');
+            div.innerHTML = fullMessage;
+            if (className) div.className = className;
+            output.appendChild(div);
+            output.scrollTop = output.scrollHeight;
+        }
+        
+        function updateTestStatus(testNumber, status) {
+            const indicators = document.querySelectorAll('.status-indicator');
+            if (indicators[testNumber - 1]) {
+                indicators[testNumber - 1].className = `status-indicator status-${status}`;
+            }
+        }
+        
+        window.clearOutput = function() {
+            output.innerHTML = '';
+            testLog = [];
+        };
+        
+        window.downloadLog = function() {
+            const blob = new Blob([testLog.join('\n')], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `wasm-test-log-${new Date().toISOString().replace(/[:.]/g, '-')}.txt`;
+            a.click();
+            URL.revokeObjectURL(url);
+        };
+        
+        window.testOriginalWASM = async function() {
+            try {
+                log('🔄 Testing Original WASM Implementation...', 'info');
+                updateTestStatus(1, 'pending');
+                
+                const { WhisperWASM } = await import('./src/services/WhisperWASMLoader.js');
+                log('✅ Original WhisperWASM loader imported', 'success');
+                
+                const wasm = new WhisperWASM();
+                log('✅ WhisperWASM instance created', 'success');
+                
+                log('📥 Initializing with improved error handling...', 'info');
+                await wasm.initialize('/models/ggml-tiny.en.bin');
+                log('✅ Original WASM initialized successfully!', 'success');
+                
+                const audioData = new Float32Array(16000);
+                log('🎵 Created test audio data', 'info');
+                
+                log('🔄 Running transcription...', 'info');
+                const result = await wasm.transcribe(audioData);
+                
+                log('📄 Original Implementation Results:', 'success');
+                log(`Text: ${result.text}`, 'success');
+                log(`Processing Time: ${result.processingTime}ms`, 'success');
+                
+                wasm.destroy();
+                log('✅ Test 1 PASSED - Original implementation working with fixes', 'success');
+                updateTestStatus(1, 'success');
+                
+            } catch (error) {
+                log(`❌ Test 1 FAILED: ${error.message}`, 'error');
+                log(`Stack: ${error.stack}`, 'error');
+                updateTestStatus(1, 'error');
+            }
+        };
+        
+        window.testFixedWASM = async function() {
+            try {
+                log('🔄 Testing Fixed WASM Implementation...', 'info');
+                updateTestStatus(2, 'pending');
+                
+                const { WhisperWASMFixed } = await import('./src/services/WhisperWASMFixed.js');
+                log('✅ Fixed WhisperWASM loader imported', 'success');
+                
+                const wasm = new WhisperWASMFixed();
+                log('✅ WhisperWASMFixed instance created', 'success');
+                
+                log('📥 Initializing with factory pattern...', 'info');
+                await wasm.initialize('/models/ggml-tiny.en.bin');
+                log('✅ Fixed WASM initialized successfully!', 'success');
+                
+                const audioData = new Float32Array(16000);
+                log('🎵 Created test audio data', 'info');
+                
+                log('🔄 Running transcription...', 'info');
+                const result = await wasm.transcribe(audioData);
+                
+                log('📄 Fixed Implementation Results:', 'success');
+                log(`Text: ${result.text}`, 'success');
+                log(`Processing Time: ${result.processingTime}ms`, 'success');
+                
+                wasm.destroy();
+                log('✅ Test 2 PASSED - Fixed implementation working!', 'success');
+                updateTestStatus(2, 'success');
+                
+            } catch (error) {
+                log(`❌ Test 2 FAILED: ${error.message}`, 'error');
+                log(`Stack: ${error.stack}`, 'error');
+                updateTestStatus(2, 'error');
+            }
+        };
+
+        window.testSimpleWASM = async function() {
+            try {
+                log('🔄 Testing Simple WASM Implementation (No Workers)...', 'info');
+                updateTestStatus(3, 'pending');
+                
+                const { WhisperWASMSimple } = await import('./src/services/WhisperWASMSimple.js');
+                log('✅ Simple WhisperWASM loader imported', 'success');
+                
+                const wasm = new WhisperWASMSimple();
+                log('✅ WhisperWASMSimple instance created', 'success');
+                
+                log('📥 Initializing with worker threads disabled...', 'info');
+                await wasm.initialize('/models/ggml-tiny.en.bin');
+                log('✅ Simple WASM initialized successfully!', 'success');
+                
+                const audioData = new Float32Array(16000);
+                log('🎵 Created test audio data', 'info');
+                
+                log('🔄 Running transcription...', 'info');
+                const result = await wasm.transcribe(audioData);
+                
+                log('📄 Simple Implementation Results:', 'success');
+                log(`Text: ${result.text}`, 'success');
+                log(`Processing Time: ${result.processingTime}ms`, 'success');
+                log(`Confidence: ${result.confidence}`, 'success');
+                
+                wasm.destroy();
+                log('✅ Test 3 PASSED - Simple implementation working without workers!', 'success');
+                updateTestStatus(3, 'success');
+                
+            } catch (error) {
+                log(`❌ Test 3 FAILED: ${error.message}`, 'error');
+                log(`Stack: ${error.stack}`, 'error');
+                updateTestStatus(3, 'error');
+            }
+        };
+        
+        window.testFunctionDiscovery = async function() {
+            try {
+                log('🔍 Testing Function Discovery...', 'info');
+                updateTestStatus(4, 'pending');
+                
+                // Test both implementations
+                log('--- Original WASM Function Discovery ---', 'info');
+                try {
+                    const { WhisperWASM } = await import('./src/services/WhisperWASMLoader.js');
+                    const wasm1 = new WhisperWASM();
+                    await wasm1.initialize('/models/ggml-tiny.en.bin');
+                    
+                    const functions1 = Object.keys(wasm1.module).filter(key => typeof wasm1.module[key] === 'function');
+                    log(`Original WASM functions found: ${functions1.length}`, 'info');
+                    log(`Sample functions: ${functions1.slice(0, 10).join(', ')}`, 'info');
+                    
+                    wasm1.destroy();
+                } catch (e) {
+                    log(`Original WASM discovery failed: ${e.message}`, 'warning');
+                }
+                
+                log('--- Fixed WASM Function Discovery ---', 'info');
+                try {
+                    const { WhisperWASMFixed } = await import('./src/services/WhisperWASMFixed.js');
+                    const wasm2 = new WhisperWASMFixed();
+                    await wasm2.initialize('/models/ggml-tiny.en.bin');
+                    
+                    const functions2 = Object.keys(wasm2.module).filter(key => typeof wasm2.module[key] === 'function');
+                    log(`Fixed WASM functions found: ${functions2.length}`, 'info');
+                    log(`Sample functions: ${functions2.slice(0, 10).join(', ')}`, 'info');
+                    
+                    // Look for Whisper-specific functions
+                    const whisperFunctions = functions2.filter(f => f.includes('whisper'));
+                    log(`Whisper functions found: ${whisperFunctions.length}`, whisperFunctions.length > 0 ? 'success' : 'warning');
+                    if (whisperFunctions.length > 0) {
+                        log(`Whisper functions: ${whisperFunctions.join(', ')}`, 'success');
+                    }
+                    
+                    wasm2.destroy();
+                } catch (e) {
+                    log(`Fixed WASM discovery failed: ${e.message}`, 'warning');
+                }
+                
+                log('✅ Test 4 PASSED - Function discovery completed', 'success');
+                updateTestStatus(4, 'success');
+                
+            } catch (error) {
+                log(`❌ Test 4 FAILED: ${error.message}`, 'error');
+                updateTestStatus(4, 'error');
+            }
+        };
+        
+        log('🌟 Comprehensive WASM Test Suite Ready', 'info');
+        log('Click the test buttons to run individual tests', 'info');
+    </script>
+</body>
+</html>

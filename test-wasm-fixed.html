@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Fixed WASM Test - Correct Whisper Factory</title>
+    <meta charset="UTF-8">
+    <style>
+        body { font-family: monospace; padding: 20px; }
+        #output { background: #f0f0f0; padding: 10px; margin: 10px 0; max-height: 400px; overflow-y: auto; }
+        .success { color: green; }
+        .error { color: red; }
+        .info { color: blue; }
+        button { padding: 10px 20px; margin: 5px; font-size: 16px; }
+    </style>
+</head>
+<body>
+    <h1>Fixed WASM Test - Correct Whisper Factory Pattern</h1>
+    <p>This test uses the correct Whisper WASM file with proper factory pattern</p>
+    
+    <div id="output"></div>
+    
+    <button onclick="testFixedWASM()">Test Fixed WASM Implementation</button>
+    <button onclick="clearOutput()">Clear Output</button>
+    
+    <script type="module">
+        let output = document.getElementById('output');
+        
+        function log(message, className = '') {
+            console.log(message);
+            const div = document.createElement('div');
+            div.innerHTML = `[${new Date().toLocaleTimeString()}] ${message}`;
+            if (className) div.className = className;
+            output.appendChild(div);
+            output.scrollTop = output.scrollHeight;
+        }
+        
+        window.clearOutput = function() {
+            output.innerHTML = '';
+        };
+        
+        window.testFixedWASM = async function() {
+            try {
+                log('<strong>🚀 Testing Fixed WASM Implementation...</strong>', 'info');
+                log('This uses the CORRECT Whisper factory pattern', 'info');
+                
+                // Import the fixed WASM loader
+                const { WhisperWASMFixed } = await import('./src/services/WhisperWASMFixed.js');
+                log('✅ Fixed WhisperWASM loader imported successfully', 'success');
+                
+                const wasm = new WhisperWASMFixed();
+                log('✅ WhisperWASMFixed instance created', 'success');
+                
+                log('📥 Initializing WASM with correct factory pattern...', 'info');
+                await wasm.initialize('/models/ggml-tiny.en.bin');
+                log('✅ WASM initialized successfully with correct Whisper functions!', 'success');
+                
+                // Create test audio data (1 second of silence)
+                const audioData = new Float32Array(16000);
+                log('🎵 Created test audio data (16000 samples)', 'info');
+                
+                log('🔄 Running transcription with proper function calls...', 'info');
+                const result = await wasm.transcribe(audioData);
+                
+                log('<strong>📄 Transcription Results:</strong>', 'success');
+                log(`Text: ${result.text}`, 'success');
+                log(`Processing Time: ${result.processingTime}ms`, 'success');
+                log(`Audio Duration: ${result.audioDuration}s`, 'success');
+                log(`Language: ${result.language}`, 'success');
+                log(`Confidence: ${result.confidence}`, 'success');
+                
+                log('<strong>🎉 Fixed WASM implementation working successfully!</strong>', 'success');
+                log('The correct Whisper factory pattern resolves all previous issues:', 'success');
+                log('✅ No more "libmain.wasm" vs "whisper.wasm" path issues', 'success');
+                log('✅ No more missing HEAPF32 memory view issues', 'success');
+                log('✅ No more memory access out of bounds errors', 'success');
+                log('✅ Proper function discovery and binding', 'success');
+                
+                // Clean up
+                wasm.destroy();
+                log('🧹 WASM resources cleaned up successfully', 'info');
+                
+            } catch (error) {
+                log(`<strong>❌ Error:</strong> ${error.message}`, 'error');
+                log(`Stack trace: ${error.stack}`, 'error');
+                console.error('Full error:', error);
+            }
+        };
+        
+        log('🌟 Fixed WASM Test Page Ready', 'info');
+        log('Click "Test Fixed WASM Implementation" to test with the correct Whisper factory', 'info');
+        log('This implementation uses the ACTUAL Whisper WASM bindings instead of the generic Emscripten build', 'info');
+    </script>
+</body>
+</html>

@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>WASM Test</title>
+</head>
+<body>
+    <h1>WASM Module Test</h1>
+    <div id="output"></div>
+
+    <script>
+        // Modern WASM loading pattern based on WhisperWrapperVite
+        async function loadWhisperWASM() {
+            return new Promise((resolve, reject) => {
+                console.log('Loading Whisper WASM...');
+                document.getElementById('output').innerHTML += 'Loading Whisper WASM...<br>';
+                
+                // Clear any existing Module to avoid conflicts
+                if (window.Module) {
+                    console.log('Clearing existing Module');
+                    delete window.Module;
+                }
+                
+                // Configure Module before loading
+                window.Module = {
+                    locateFile: function(path) {
+                        console.log('locateFile called with:', path);
+                        if (path.endsWith('.wasm')) {
+                            return '/wasm/whisper.wasm';
+                        }
+                        return '/wasm/' + path;
+                    },
+                    print: function(text) {
+                        console.log('[Whisper WASM]', text);
+                        document.getElementById('output').innerHTML += 'PRINT: ' + text + '<br>';
+                    },
+                    printErr: function(text) {
+                        console.error('[Whisper WASM]', text);
+                        document.getElementById('output').innerHTML += 'ERROR: ' + text + '<br>';
+                    },
+                    onAbort: function(what) {
+                        console.error('[Whisper WASM] ABORT:', what);
+                        document.getElementById('output').innerHTML += 'ABORT: ' + what + '<br>';
+                        reject(new Error(`WASM module aborted: ${what}`));
+                    },
+                    onRuntimeInitialized: function() {
+                        console.log('onRuntimeInitialized called!');
+                        window.Module._ready = true;
+                        
+                        // Check available functions immediately
+                        console.log('Available functions:', {
+                            malloc: typeof window.Module._malloc,
+                            free: typeof window.Module._free,
+                            ccall: typeof window.Module.ccall,
+                            UTF8ToString: typeof window.Module.UTF8ToString,
+                            HEAPU8: typeof window.Module.HEAPU8,
+                            HEAPF32: typeof window.Module.HEAPF32
+                        });
+                        
+                        document.getElementById('output').innerHTML += 'Runtime initialized!<br>';
+                        resolve();
+                    }
+                };
+                
+                // Create and load script
+                const script = document.createElement('script');
+                script.type = 'text/javascript';
+                script.async = false;
+                script.src = '/wasm/whisper.js';
+                
+                script.onload = function() {
+                    console.log('Whisper.js script loaded, waiting for initialization...');
+                    document.getElementById('output').innerHTML += 'Script loaded, waiting for initialization...<br>';
+                    
+                    // Check multiple times if module becomes available
+                    let checkCount = 0;
+                    const maxChecks = 60;
+                    
+                    const checkModule = () => {
+                        checkCount++;
+                        
+                        const hasRuntimeInitialized = typeof window.runtimeInitialized !== 'undefined' && window.runtimeInitialized;
+                        const hasModuleWithFunctions = window.Module && 
+                            (typeof window.Module._malloc === 'function' || typeof window.Module.ccall === 'function');
+                        
+                        console.log(`Check ${checkCount}/${maxChecks} - Module status:`, {
+                            moduleExists: !!window.Module,
+                            runtimeInitialized: hasRuntimeInitialized,
+                            hasMalloc: window.Module && typeof window.Module._malloc === 'function',
+                            hasCCall: window.Module && typeof window.Module.ccall === 'function',
+                            ready: window.Module && window.Module._ready
+                        });
+                        
+                        if (hasRuntimeInitialized || hasModuleWithFunctions || (window.Module && window.Module._ready)) {
+                            console.log('Module is ready!');
+                            window.Module._ready = true;
+                            resolve();
+                            return;
+                        }
+                        
+                        if (checkCount < maxChecks) {
+                            setTimeout(checkModule, 500);
+                        } else {
+                            console.error('Module failed to initialize after 30 seconds');
+                            document.getElementById('output').innerHTML += 'ERROR: Module failed to initialize<br>';
+                            reject(new Error('Module initialization timeout'));
+                        }
+                    };
+                    
+                    setTimeout(checkModule, 100);
+                };
+                
+                script.onerror = function(error) {
+                    console.error('Failed to load Whisper.js:', error);
+                    document.getElementById('output').innerHTML += 'ERROR: Failed to load script<br>';
+                    reject(new Error('Failed to load whisper.js'));
+                };
+                
+                // Remove existing scripts to avoid conflicts
+                const existingScripts = document.querySelectorAll('script[src*="whisper.js"]');
+                existingScripts.forEach(s => s.remove());
+                
+                document.head.appendChild(script);
+                
+                // Timeout after 30 seconds
+                setTimeout(() => {
+                    if (!window.Module || !window.Module._ready) {
+                        reject(new Error('Module loading timeout (30s)'));
+                    }
+                }, 30000);
+            });
+        }
+        
+        // Test function analysis
+        function analyzeModule() {
+            if (!window.Module) {
+                document.getElementById('output').innerHTML += 'ERROR: No Module available<br>';
+                return;
+            }
+            
+            document.getElementById('output').innerHTML += '<br>Module Analysis:<br>';
+            
+            // Check functions using the same pattern as WhisperWrapperModern
+            const functionTests = [
+                { name: 'malloc', candidates: ['_malloc', 'malloc'] },
+                { name: 'free', candidates: ['_free', 'free'] },
+                { name: 'UTF8ToString', candidates: ['UTF8ToString', 'Pointer_stringify'] },
+                { name: 'ccall', candidates: ['ccall'] },
+                { name: 'getValue', candidates: ['getValue'] },
+                { name: 'setValue', candidates: ['setValue'] }
+            ];
+            
+            const foundFunctions = [];
+            
+            for (const test of functionTests) {
+                let found = false;
+                
+                for (const candidate of test.candidates) {
+                    if (typeof window.Module[candidate] === 'function') {
+                        foundFunctions.push(`${test.name} -> ${candidate}`);
+                        document.getElementById('output').innerHTML += `${test.name}: EXISTS (as ${candidate})<br>`;
+                        found = true;
+                        break;
+                    }
+                }
+                
+                if (!found) {
+                    document.getElementById('output').innerHTML += `${test.name}: MISSING<br>`;
+                }
+            }
+            
+            // Check memory heaps
+            const heapNames = ['HEAP8', 'HEAPU8', 'HEAP16', 'HEAPU16', 'HEAP32', 'HEAPU32', 'HEAPF32', 'HEAPF64'];
+            const foundHeaps = [];
+            
+            document.getElementById('output').innerHTML += '<br>Memory Heaps:<br>';
+            for (const heapName of heapNames) {
+                if (window.Module[heapName] && window.Module[heapName].buffer) {
+                    foundHeaps.push(heapName);
+                    document.getElementById('output').innerHTML += `${heapName}: EXISTS<br>`;
+                } else {
+                    document.getElementById('output').innerHTML += `${heapName}: MISSING<br>`;
+                }
+            }
+            
+            // Test basic functionality
+            document.getElementById('output').innerHTML += '<br>Functionality Tests:<br>';
+            
+            // Test memory allocation if available
+            if (window.Module._malloc && window.Module._free) {
+                try {
+                    const testPtr = window.Module._malloc(100);
+                    if (testPtr > 0) {
+                        window.Module._free(testPtr);
+                        document.getElementById('output').innerHTML += 'Memory allocation: OK<br>';
+                    } else {
+                        document.getElementById('output').innerHTML += 'Memory allocation: FAILED (invalid pointer)<br>';
+                    }
+                } catch (error) {
+                    document.getElementById('output').innerHTML += `Memory allocation: ERROR (${error.message})<br>`;
+                }
+            } else {
+                document.getElementById('output').innerHTML += 'Memory allocation: NOT AVAILABLE<br>';
+            }
+            
+            // Test ccall with Whisper functions if available
+            if (window.Module.ccall) {
+                document.getElementById('output').innerHTML += '<br>Testing Whisper Functions:<br>';
+                
+                const whisperFunctions = [
+                    'whisper_init_from_buffer',
+                    'whisper_new_context',
+                    'whisper_free_context', 
+                    'whisper_full',
+                    'whisper_get_n_segments',
+                    'whisper_get_segment_text'
+                ];
+                
+                for (const funcName of whisperFunctions) {
+                    try {
+                        // Just check if the function exists without calling it
+                        if (window.Module.asm && window.Module.asm[funcName]) {
+                            document.getElementById('output').innerHTML += `${funcName}: EXISTS in asm<br>`;
+                        } else {
+                            document.getElementById('output').innerHTML += `${funcName}: NOT FOUND<br>`;
+                        }
+                    } catch (error) {
+                        document.getElementById('output').innerHTML += `${funcName}: ERROR checking<br>`;
+                    }
+                }
+            }
+            
+            // Check for alternative malloc functions
+            document.getElementById('output').innerHTML += '<br>Alternative Memory Functions:<br>';
+            const memFunctions = ['_emscripten_builtin_malloc', 'emscripten_builtin_malloc', 'dlmalloc', '__builtin_malloc'];
+            for (const funcName of memFunctions) {
+                if (typeof window.Module[funcName] === 'function') {
+                    document.getElementById('output').innerHTML += `${funcName}: EXISTS<br>`;
+                } else {
+                    document.getElementById('output').innerHTML += `${funcName}: MISSING<br>`;
+                }
+            }
+            
+            // Explore the asm object if it exists
+            if (window.Module.asm) {
+                const asmKeys = Object.keys(window.Module.asm);
+                document.getElementById('output').innerHTML += `<br>ASM Exports (${asmKeys.length} total):<br>`;
+                
+                // Show first 20 keys to avoid overwhelming the display
+                const displayKeys = asmKeys.slice(0, 20);
+                for (const key of displayKeys) {
+                    document.getElementById('output').innerHTML += `${key}: ${typeof window.Module.asm[key]}<br>`;
+                }
+                
+                if (asmKeys.length > 20) {
+                    document.getElementById('output').innerHTML += `... and ${asmKeys.length - 20} more<br>`;
+                }
+                
+                // Look for malloc-like functions
+                const mallocLike = asmKeys.filter(k => k.toLowerCase().includes('malloc') || k.toLowerCase().includes('alloc'));
+                if (mallocLike.length > 0) {
+                    document.getElementById('output').innerHTML += `<br>Allocation functions found: ${mallocLike.join(', ')}<br>`;
+                }
+                
+                // Look for whisper-like functions
+                const whisperLike = asmKeys.filter(k => k.toLowerCase().includes('whisper'));
+                if (whisperLike.length > 0) {
+                    document.getElementById('output').innerHTML += `<br>Whisper functions found: ${whisperLike.join(', ')}<br>`;
+                }
+                
+                // Look for any functions that might be relevant (init, context, etc.)
+                const relevantFuncs = asmKeys.filter(k => {
+                    const lower = k.toLowerCase();
+                    return lower.includes('init') || lower.includes('context') || lower.includes('buffer') || 
+                           lower.includes('segment') || lower.includes('text') || lower.includes('full');
+                });
+                if (relevantFuncs.length > 0) {
+                    document.getElementById('output').innerHTML += `<br>Potentially relevant functions: ${relevantFuncs.slice(0, 10).join(', ')}<br>`;
+                }
+            } else {
+                document.getElementById('output').innerHTML += `<br>No ASM object found<br>`;
+                
+                // Check if there's a wasmExports object instead
+                if (window.Module.wasmExports) {
+                    const wasmKeys = Object.keys(window.Module.wasmExports);
+                    document.getElementById('output').innerHTML += `WASM Exports found (${wasmKeys.length} total): ${wasmKeys.slice(0, 10).join(', ')}<br>`;
+                }
+                
+                // Check module properties
+                const moduleKeys = Object.keys(window.Module).filter(k => typeof window.Module[k] === 'function');
+                document.getElementById('output').innerHTML += `Module functions (${moduleKeys.length} total): ${moduleKeys.slice(0, 15).join(', ')}<br>`;
+            }
+            
+            // Summary
+            document.getElementById('output').innerHTML += `<br>Summary:<br>Functions found: ${foundFunctions.length}<br>Heaps found: ${foundHeaps.length}<br>Module ready: ${!!window.Module._ready}<br>`;
+        }
+        
+        // Initialize on page load
+        loadWhisperWASM()
+            .then(() => {
+                document.getElementById('output').innerHTML += '<br>WASM loaded successfully!<br>';
+                analyzeModule();
+            })
+            .catch(error => {
+                console.error('WASM loading failed:', error);
+                document.getElementById('output').innerHTML += `<br>WASM loading failed: ${error.message}<br>`;
+            });
+    </script>
+</body>
+</html>

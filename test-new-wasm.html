@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>New WASM Test - Proper Build</title>
+    <meta charset="UTF-8">
+</head>
+<body>
+    <h1>New WASM Test - Proper Build</h1>
+    <div id="output"></div>
+    <button onclick="testNewWASM()">Test New WASM</button>
+    
+    <script type="module">
+        let output = document.getElementById('output');
+        
+        function log(message) {
+            console.log(message);
+            output.innerHTML += message + '<br>';
+        }
+        
+        window.testNewWASM = async function() {
+            try {
+                log('<strong>Testing New WASM Build...</strong>');
+                
+                // Import the new CSP-compliant loader from src directory
+                const { WhisperWASM } = await import('./src/services/WhisperWASMLoader.js');
+                
+                log('WhisperWASM loader imported successfully');
+                
+                const wasm = new WhisperWASM();
+                
+                log('Initializing WASM with tiny.en model...');
+                await wasm.initialize('/models/ggml-tiny.en.bin');
+                
+                log('WASM initialized! Testing transcription...');
+                
+                // Create test audio data (1 second of silence)
+                const audioData = new Float32Array(16000);
+                
+                log('Running transcription...');
+                const result = await wasm.transcribe(audioData);
+                
+                log(`<strong>Transcription Result:</strong>`);
+                log(`Text: ${result.text}`);
+                log(`Processing Time: ${result.processingTime}ms`);
+                log(`Audio Duration: ${result.audioDuration}s`);
+                log(`Language: ${result.language}`);
+                
+                log('<strong>✅ New WASM build working successfully!</strong>');
+                
+                // Clean up
+                wasm.destroy();
+                
+            } catch (error) {
+                log(`<strong>❌ Error:</strong> ${error.message}`);
+                console.error('Full error:', error);
+            }
+        };
+        
+        log('Page loaded. Click the button to test the new WASM build with proper Whisper functions.');
+    </script>
+</body>
+</html>
