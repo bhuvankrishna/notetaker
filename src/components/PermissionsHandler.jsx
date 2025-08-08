@@ -8,9 +8,8 @@ const PermissionsHandler = () => {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    // Check permissions on mount
-    checkPermissions();
-  }, [checkPermissions]);
+    // Component mounted - permission status will be handled by AudioContext
+  }, [permissionStatus]);
 
   const handleRequestPermissions = async () => {
     setIsRequesting(true);
@@ -84,12 +83,37 @@ const PermissionsHandler = () => {
         {permissionStatus === 'denied' && (
           <div className="manual-instructions">
             <h3>How to enable microphone access:</h3>
-            <ol>
-              <li>Click the microphone icon in your browser's address bar</li>
-              <li>Select "Always allow" for this site</li>
-              <li>Reload the page</li>
-            </ol>
-            <p>Or go to your browser's settings and allow microphone access for this site.</p>
+            <div className="browser-instructions">
+              <h4>Chrome/Edge:</h4>
+              <ol>
+                <li>Click the microphone icon (🎤) or lock icon (🔒) in the address bar</li>
+                <li>Select "Allow" for microphone access</li>
+                <li>Click "Refresh" below</li>
+              </ol>
+              
+              <h4>Firefox:</h4>
+              <ol>
+                <li>Click the microphone icon or shield icon in the address bar</li>
+                <li>Select "Allow" and check "Remember this decision"</li>
+                <li>Click "Refresh" below</li>
+              </ol>
+              
+              <h4>Safari:</h4>
+              <ol>
+                <li>Go to Safari → Settings → Websites → Microphone</li>
+                <li>Find this website and select "Allow"</li>
+                <li>Click "Refresh" below</li>
+              </ol>
+            </div>
+            <div className="troubleshooting">
+              <h4>Still having issues?</h4>
+              <ul>
+                <li>Make sure you're using HTTPS (https://) or localhost</li>
+                <li>Check that your microphone is connected and working</li>
+                <li>Close other applications that might be using the microphone</li>
+                <li>Try refreshing the page or restarting your browser</li>
+              </ul>
+            </div>
           </div>
         )}
         
