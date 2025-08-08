@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TranscriptionEngine Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .log {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 4px;
+            padding: 10px;
+            margin: 10px 0;
+            font-family: monospace;
+            font-size: 14px;
+            white-space: pre-wrap;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .success { color: #28a745; }
+        .error { color: #dc3545; }
+        .warning { color: #ffc107; }
+        .info { color: #17a2b8; }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        button:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h1>🎙️ TranscriptionEngine Test</h1>
+        <p>This page tests the WASM module loading and initialization.</p>
+        
+        <div>
+            <button id="testBtn" onclick="runTest()">Test TranscriptionEngine</button>
+            <button id="clearBtn" onclick="clearLog()">Clear Log</button>
+        </div>
+        
+        <div id="log" class="log">Click "Test TranscriptionEngine" to start...</div>
+    </div>
+
+    <script type="module">
+        let logElement;
+        
+        function log(message, type = 'info') {
+            if (!logElement) logElement = document.getElementById('log');
+            const timestamp = new Date().toLocaleTimeString();
+            const className = type === 'error' ? 'error' : type === 'success' ? 'success' : type === 'warning' ? 'warning' : 'info';
+            logElement.innerHTML += `<span class="${className}">[${timestamp}] ${message}</span>\n`;
+            logElement.scrollTop = logElement.scrollHeight;
+        }
+        
+        window.clearLog = function() {
+            document.getElementById('log').innerHTML = '';
+        }
+        
+        window.runTest = async function() {
+            const testBtn = document.getElementById('testBtn');
+            testBtn.disabled = true;
+            testBtn.textContent = 'Testing...';
+            
+            try {
+                clearLog();
+                log('=== TranscriptionEngine Test Starting ===', 'info');
+                
+                // Test 1: Check if WASM files are accessible
+                log('1. Checking WASM files...', 'info');
+                
+                const wasmFiles = ['/wasm/whisper.js', '/wasm/whisper.wasm'];
+                for (const file of wasmFiles) {
+                    try {
+                        const response = await fetch(file, { method: 'HEAD' });
+                        if (response.ok) {
+                            log(`✅ ${file} - OK (${response.headers.get('content-type')})`, 'success');
+                        } else {
+                            log(`❌ ${file} - Error: ${response.status}`, 'error');
+                        }
+                    } catch (error) {
+                        log(`❌ ${file} - Error: ${error.message}`, 'error');
+                    }
+                }
+                
+                // Test 2: Import and initialize TranscriptionEngine
+                log('2. Importing TranscriptionEngine...', 'info');
+                const { TranscriptionEngine } = await import('/src/services/TranscriptionEngine.js');
+                log('✅ TranscriptionEngine imported successfully', 'success');
+                
+                log('3. Creating TranscriptionEngine instance...', 'info');
+                const engine = new TranscriptionEngine();
+                log('✅ TranscriptionEngine instance created', 'success');
+                
+                log('4. Initializing engine (attempting WASM, falling back to mock)...', 'info');
+                await engine.initialize();
+                
+                // Get status
+                const status = engine.getStatus();
+                log('5. Initialization complete!', 'success');
+                log(`   Mode: ${status.mockMode ? 'Mock' : 'WASM'}`, status.mockMode ? 'warning' : 'success');
+                log(`   Initialized: ${status.isInitialized}`, status.isInitialized ? 'success' : 'error');
+                log(`   Model Load Time: ${status.stats?.modelLoadTime?.toFixed(2)}s`, 'info');
+                
+                if (status.mockMode) {
+                    log('ℹ️ Running in mock mode - WASM initialization failed but fallback worked', 'warning');
+                } else {
+                    log('🎉 Running in WASM mode - Real transcription engine loaded!', 'success');
+                }
+                
+                log('=== Test Completed Successfully ===', 'success');
+                
+            } catch (error) {
+                log(`❌ Test failed: ${error.message}`, 'error');
+                log(`   Stack: ${error.stack}`, 'error');
+                console.error('Test error:', error);
+            } finally {
+                testBtn.disabled = false;
+                testBtn.textContent = 'Test TranscriptionEngine';
+            }
+        }
+        
+        // Capture console logs
+        const originalLog = console.log;
+        const originalError = console.error;
+        const originalWarn = console.warn;
+        
+        console.log = function(...args) {
+            log(`[Console] ${args.join(' ')}`, 'info');
+            originalLog.apply(console, args);
+        };
+        
+        console.error = function(...args) {
+            log(`[Error] ${args.join(' ')}`, 'error');
+            originalError.apply(console, args);
+        };
+        
+        console.warn = function(...args) {
+            log(`[Warning] ${args.join(' ')}`, 'warning');
+            originalWarn.apply(console, args);
+        };
+        
+    </script>
+</body>
+</html>

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Audio Transcription Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        button { padding: 10px 15px; margin: 5px; cursor: pointer; }
+        #results { margin-top: 20px; padding: 10px; border: 1px solid #ccc; }
+        .loading { color: #666; font-style: italic; }
+        .error { color: red; }
+        .success { color: green; }
+    </style>
+</head>
+<body>
+    <h1>Audio Transcription Test</h1>
+    
+    <div>
+        <button onclick="testJFKAudio()">Test JFK Audio (WAV)</button>
+        <button onclick="testMP3Audio()">Test MP3 Audio</button>
+        <button onclick="testMicrophonePermission()">Test Microphone Permission</button>
+    </div>
+    
+    <div id="results">
+        <p>Click a button above to test audio transcription.</p>
+    </div>
+
+    <script>
+        const results = document.getElementById('results');
+        
+        function log(message, className = '') {
+            const p = document.createElement('p');
+            p.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            if (className) p.className = className;
+            results.appendChild(p);
+            console.log(message);
+        }
+
+        async function testJFKAudio() {
+            log('Testing JFK audio transcription...', 'loading');
+            
+            try {
+                const response = await fetch('./jfk.wav');
+                if (!response.ok) throw new Error(`Failed to load JFK audio: ${response.status}`);
+                
+                const audioBuffer = await response.arrayBuffer();
+                log(`Loaded JFK audio: ${audioBuffer.byteLength} bytes`, 'success');
+                
+                // Convert to audio context for processing
+                const audioContext = new AudioContext();
+                const audioData = await audioContext.decodeAudioData(audioBuffer.slice());
+                log(`Decoded audio: ${audioData.duration.toFixed(2)}s, ${audioData.sampleRate}Hz, ${audioData.numberOfChannels} channels`);
+                
+                // Here you would normally call your transcription service
+                log('Audio loaded successfully! Ready for transcription.', 'success');
+                log('Note: Actual transcription requires the full application to be running.', 'loading');
+                
+            } catch (error) {
+                log(`Error testing JFK audio: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testMP3Audio() {
+            log('Testing MP3 audio transcription...', 'loading');
+            
+            try {
+                const response = await fetch('./test-audio.mp3');
+                if (!response.ok) throw new Error(`Failed to load MP3 audio: ${response.status}`);
+                
+                const audioBuffer = await response.arrayBuffer();
+                log(`Loaded MP3 audio: ${audioBuffer.byteLength} bytes`, 'success');
+                
+                // Convert to audio context for processing
+                const audioContext = new AudioContext();
+                const audioData = await audioContext.decodeAudioData(audioBuffer.slice());
+                log(`Decoded audio: ${audioData.duration.toFixed(2)}s, ${audioData.sampleRate}Hz, ${audioData.numberOfChannels} channels`);
+                
+                log('Audio loaded successfully! Ready for transcription.', 'success');
+                log('Note: Actual transcription requires the full application to be running.', 'loading');
+                
+            } catch (error) {
+                log(`Error testing MP3 audio: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testMicrophonePermission() {
+            log('Testing microphone permission...', 'loading');
+            
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                log('Microphone permission granted!', 'success');
+                log('Microphone stream active. Stopping...', 'loading');
+                
+                // Stop all tracks
+                stream.getTracks().forEach(track => track.stop());
+                log('Microphone test completed.', 'success');
+                
+            } catch (error) {
+                log(`Microphone permission error: ${error.message}`, 'error');
+            }
+        }
+        
+        // Auto-test on load
+        window.onload = function() {
+            log('Audio transcription test page loaded.');
+            log('Server should be running on http://localhost:5174');
+        };
+    </script>
+</body>
+</html>
